@@ -36,30 +36,40 @@ def mostrar(tabuleiro, pos=None):
         linha = []
         for j in range(len(tabuleiro[0])):
             if tabuleiro[i][j] in ["%", "+"]:
-                linha.append(0)  # parede
+                linha.append(0)
+            # elif tabuleiro[i][j] in ["M", "A", "J"]:
+            #     linha.append(2)  
             else:
-                linha.append(1)  # livre
+                linha.append(1)  
         mapa.append(linha)
 
     mapa = np.array(mapa)
 
     plt.imshow(mapa, cmap="gray")
 
-    if pos:
-        plt.scatter(pos[1], pos[0], color="red", s=200)  # cavalo
+    for i in range(len(tabuleiro)):
+        for j in range(len(tabuleiro[0])):
+            if tabuleiro[i][j] == "M":
+                plt.scatter(j, i, color="green", s=150, marker="o")  
+            elif tabuleiro[i][j] == "A":
+                plt.scatter(j, i, color="gold", s=150, marker="*")   
+            elif tabuleiro[i][j] == "J":
+                plt.scatter(j, i, color="purple", s=150, marker="v")
 
-    plt.pause(1)
+    if pos:
+        plt.scatter(pos[1], pos[0], color="brown", s=200, marker="$🐎$") 
+
+    plt.pause(.2)
     plt.clf()
 
 
 def animar(tabuleiro, caminho):
     fig = plt.figure()
 
-    while plt.fignum_exists(fig.number):
-        for pos in caminho:
-            if not plt.fignum_exists(fig.number):
-                break
-            mostrar(tabuleiro, pos)
+    for pos in caminho:
+        if not plt.fignum_exists(fig.number):
+            break
+        mostrar(tabuleiro, pos)
 
 
 def calcularPontos(tabuleiro, linha, coluna):
@@ -71,7 +81,7 @@ def calcularPontos(tabuleiro, linha, coluna):
         case "J":
             return 3
         case _:
-            return 0
+            return 1
 
 def acharCavalo(tabuleiro):
     for i in range(len(tabuleiro)):
@@ -98,7 +108,7 @@ def posValida(tabuleiro, linha, coluna):
         return False
     return True
 
-def bfsFuga(tabuleiro):
+def bfsFuga(tabuleiro, silencioso=False):
     pontuacao = 0
     inicio = acharCavalo(tabuleiro)
 
@@ -111,14 +121,20 @@ def bfsFuga(tabuleiro):
     visitados.add(inicio)
 
     movimentos = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    ordem_visitas = []
+    
+    nos_expandidos = 0
+    nos_descobertos = 1
 
     while fila:
         (linha, coluna), caminho = fila.popleft()
-        pontuacao += calcularPontos(tabuleiro, linha, coluna);
+        nos_expandidos += 1
+        pontuacao += calcularPontos(tabuleiro, linha, coluna)
+        ordem_visitas.append((linha, coluna))
 
         if borda(tabuleiro, linha, coluna):
-            print("Fugiiii ")
-            print(caminho)
+            if not silencioso:
+                print(f"BFS escapou em {len(caminho)} passos. (Expandiu {nos_expandidos} nós e descobriu {nos_descobertos})")
             return caminho
         
         for lin, col in movimentos:
@@ -126,10 +142,14 @@ def bfsFuga(tabuleiro):
             novaColuna = coluna + col
             novaPos = (novaLinha, novaColuna)
             if(posValida(tabuleiro, novaLinha, novaColuna)) and novaPos not in visitados:
-                fila.append((novaPos, caminho + [novaPos]));
+                fila.append((novaPos, caminho + [novaPos]))
                 visitados.add((novaLinha, novaColuna))
-    print("O cavalo não conseguiu fugir, mas sua pontuação foi: ", pontuacao)
-    return None
+                nos_descobertos += 1
+                
+    if not silencioso:
+        print(f"BFS: Cavalo ficou preso (Expandiu {nos_expandidos} nós e descobriu {nos_descobertos})")
+        print("Pontuação total acumulada: ", pontuacao)
+    return ordem_visitas
 
 def dfsFuga(tabuleiro):
     pontuacao = 0
@@ -144,15 +164,19 @@ def dfsFuga(tabuleiro):
     visitados.add(inicio)
 
     movimentos = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    ordem_visitas = []
+    
+    nos_expandidos = 0
+    nos_descobertos = 1
 
     while pilha:
         (linha, coluna), caminho = pilha.pop()
-        pontuacao += calcularPontos(tabuleiro, linha, coluna);
-
+        nos_expandidos += 1
+        pontuacao += calcularPontos(tabuleiro, linha, coluna)
+        ordem_visitas.append((linha, coluna))
 
         if borda(tabuleiro, linha, coluna):
-            print("Fugiiii ")
-            print(caminho)
+            print(f"DFS escapou em {len(caminho)} passos. (Expandiu {nos_expandidos} nós e descobriu {nos_descobertos})")
             return caminho
         
         for lin, col in movimentos:
@@ -160,11 +184,13 @@ def dfsFuga(tabuleiro):
             novaColuna = coluna + col
             novaPos = (novaLinha, novaColuna)
             if(posValida(tabuleiro, novaLinha, novaColuna)) and novaPos not in visitados:
-                pilha.append((novaPos, caminho + [novaPos]));
+                pilha.append((novaPos, caminho + [novaPos]))
                 visitados.add((novaLinha, novaColuna))
-
-    print("O cavalo não conseguiu fugir, mas sua pontuação foi: ", pontuacao)
-    return None
+                nos_descobertos += 1
+                
+    print(f"DFS: Cavalo ficou preso (Expandiu {nos_expandidos} nós e descobriu {nos_descobertos})")
+    print("Pontuação total acumulada: ", pontuacao)
+    return ordem_visitas
 
 def heuristica(tabuleiro, linha, coluna):
     distL1 = linha;
@@ -182,28 +208,30 @@ def aFuga(tabuleiro, heuristica):
         return None
     
     fila = []
-    
     passosAtual = 0
     passosMin = heuristica(tabuleiro, inicio[0], inicio[1])
     heapq.heappush(fila, (passosAtual + passosMin, inicio, [inicio]))
     visitados = set()
 
     movimentos = [(1, 0), (-1, 0), (0, 1), (0, -1)]
+    ordem_visitas = []
+    
+    nos_expandidos = 0
+    nos_descobertos = 1
 
     while fila:
         prioridade, (linha, coluna), caminho = heapq.heappop(fila)
 
         if (linha, coluna) in visitados:
             continue
-
-        pontuacao += calcularPontos(tabuleiro, linha, coluna);
-        
-
+            
+        nos_expandidos += 1
+        pontuacao += calcularPontos(tabuleiro, linha, coluna)
+        ordem_visitas.append((linha, coluna))
         visitados.add((linha, coluna))
 
         if borda(tabuleiro, linha, coluna):
-            print("Fugiiii ")
-            print(caminho)
+            print(f"A* escapou em {len(caminho)} passos. (Expandiu {nos_expandidos} nós e descobriu {nos_descobertos})")
             return caminho
         
         for lin, col in movimentos:
@@ -214,44 +242,37 @@ def aFuga(tabuleiro, heuristica):
                 passosAtual = len(caminho)
                 passosMin = heuristica(tabuleiro, novaLinha, novaColuna)
                 heapq.heappush(fila, (passosAtual + passosMin, novaPos, caminho + [novaPos]))
-    print("O cavalo não conseguiu fugir, mas sua pontuação foi: ", pontuacao)
-    return None
+                nos_descobertos += 1
+                
+    print(f"A*: Cavalo ficou preso (Expandiu {nos_expandidos} nós e descobriu {nos_descobertos})")
+    print("Pontuação total acumulada: ", pontuacao)
+    return ordem_visitas
 
-
-
-
-def printarMatriz(matriz):
-    for i in range(len(matriz)):
-        for j in range(len(matriz[0])):
-            print(matriz[i][j], end=" ")
-        print()
-
-
-def printarCaminho(tabuleiro, caminho):
-    for (linha, col) in caminho:
-        tabuleiro[linha][col] = "C"
-        printarMatriz(tabuleiro)
-        print()
-
-        tabuleiro[linha][col] = "."
-
-caminho = []
-
-print("Escolha o mapa:")
-print("1: entice.txt")
-print("2: geometry.txt")
-
-mapa = int(input())
-
-if mapa == 1:
-    tabuleiro = ler_estado("entice.txt")
-elif mapa == 2:
-    tabuleiro = ler_estado("geometry.txt")
-else:
-    print("Mapa inválido")
-    exit()
 
 while(True):
+    print("Escolha o mapa:")
+    print("1: entice.txt")
+    print("2: geometry.txt")
+    print("3: labirinto.txt")
+    print("4: jardim.txt")
+    print("5: preso.txt")
+
+    mapa = int(input())
+
+    if mapa == 1:
+        tabuleiro = ler_estado("entice.txt")
+    elif mapa == 2:
+        tabuleiro = ler_estado("geometry.txt")
+    elif mapa == 3:
+        tabuleiro = ler_estado("labirinto.txt")
+    elif mapa == 4:
+        tabuleiro = ler_estado("jardim.txt")
+    elif mapa == 5:
+        tabuleiro = ler_estado("preso.txt")
+    else:
+        print("Mapa inválido")
+        exit()
+
     escolha = int(input("Escolha qual algoritmo usar:\n1: BFS\n2: DFS\n3: A*\n"))
     match escolha:
         case 1:
@@ -264,6 +285,11 @@ while(True):
             print("Faça uma escolha valida")
 
     if(caminho is not None): 
+        if len(caminho) > 0 and borda(tabuleiro, caminho[-1][0], caminho[-1][1]):
+            print("Tamanho do caminho:", len(caminho))
+            caminho_min = bfsFuga(tabuleiro, silencioso=True)
+            print("Tamanho do caminho mínimo:", len(caminho_min))
+
         animar(tabuleiro, caminho)
 
         
